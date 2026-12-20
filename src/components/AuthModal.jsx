@@ -1,25 +1,124 @@
-import React, { useState } from 'react';
-import { X, Smartphone, Mail } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Smartphone, Mail, AlertCircle, Loader2, ArrowLeft } from 'lucide-react';
 import { useStore } from '../store/useStore';
-import { supabase } from '../lib/supabase';
+import {
+  supabase,
+  isSupabaseConfigured,
+  PHONE_OTP_ENABLED,
+  getAuthErrorMessage,
+} from '../lib/supabase';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 
+const RESEND_COOLDOWN_SECONDS = 45;
+
+const GoogleIcon = () => (
+  <svg className="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+    />
+  </svg>
+);
+
 const AuthModal = () => {
-  const isAuthOpen = useStore(state => state.isAuthOpen);
-  const setIsAuthOpen = useStore(state => state.setIsAuthOpen);
-  const setUser = useStore(state => state.setUser);
+  const isAuthOpen = useStore((state) => state.isAuthOpen);
+  const setIsAuthOpen = useStore((state) => state.setIsAuthOpen);
 
-  const [authMethod, setAuthMethod] = useState('phone'); // phone or email
-  const [phone, setPhone] = useState('');
+  const [authMethod, setAuthMethod] = useState('email'); // email (primary) | phone (feature-flagged)
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
-  const [step, setStep] = useState(1); // 1: input, 2: verify
+  const [step, setStep] = useState(1); // 1: enter email/phone, 2: verify OTP
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [cooldown, setCooldown] = useState(0);
 
-  const handleSendOTP = async (e) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  const handleClose = () => {
+    setIsAuthOpen(false);
+    setErrorMessage('');
+  };
+
+  const resetToInput = () => {
+    setStep(1);
+    setOtp('');
+    setErrorMessage('');
+  };
+
+  const handleSendEmailOTP = async (e) => {
+    e?.preventDefault();
+    setErrorMessage('');
+
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setErrorMessage('Please enter a valid email address.');
+      return;
+    }
+
+    if (!isSupabaseConfigured || !supabase) {
+      const msg = getAuthErrorMessage();
+      setErrorMessage(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: normalizedEmail,
+        options: {
+          shouldCreateUser: true,
+        },
+      });
+      if (error) throw error;
+      setEmail(normalizedEmail);
+      setStep(2);
+      setCooldown(RESEND_COOLDOWN_SECONDS);
+      toast.success('OTP sent! Please check your email inbox (and spam folder).');
+    } catch (error) {
+      const msg = getAuthErrorMessage(error);
+      setErrorMessage(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSendPhoneOTP = async (e) => {
+    e?.preventDefault();
+    setErrorMessage('');
+
+    if (!/^\d{10}$/.test(phone)) {
+      setErrorMessage('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    if (!isSupabaseConfigured || !supabase) {
+      const msg = getAuthErrorMessage();
+      setErrorMessage(msg);
+      toast.error(msg);
+      return;
+    }
+
     setLoading(true);
     try {
       const { error } = await supabase.auth.signInWithOtp({
@@ -27,9 +126,12 @@ const AuthModal = () => {
       });
       if (error) throw error;
       setStep(2);
-      toast.success('OTP sent to your phone');
+      setCooldown(RESEND_COOLDOWN_SECONDS);
+      toast.success('OTP sent to your phone.');
     } catch (error) {
-      toast.error(error.message || 'Failed to send OTP');
+      const msg = getAuthErrorMessage(error);
+      setErrorMessage(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -37,55 +139,81 @@ const AuthModal = () => {
 
   const handleVerifyOTP = async (e) => {
     e.preventDefault();
+    setErrorMessage('');
+
+    const cleanOtp = otp.replace(/\D/g, '');
+    if (cleanOtp.length < 6) {
+      setErrorMessage('Please enter the 6-digit OTP code.');
+      return;
+    }
+
+    if (!isSupabaseConfigured || !supabase) {
+      setErrorMessage(getAuthErrorMessage());
+      return;
+    }
+
     setLoading(true);
     try {
-      const { data, error } = await supabase.auth.verifyOtp({
-        phone: `+91${phone}`,
-        token: otp,
-        type: 'sms',
-      });
+      const payload =
+        authMethod === 'email'
+          ? { email: email.trim().toLowerCase(), token: cleanOtp, type: 'email' }
+          : { phone: `+91${phone}`, token: cleanOtp, type: 'sms' };
+
+      const { error } = await supabase.auth.verifyOtp(payload);
       if (error) throw error;
-      setUser(data.user);
+
+      toast.success('Welcome! You are logged in.');
+      setStep(1);
+      setOtp('');
+      setErrorMessage('');
       setIsAuthOpen(false);
-      toast.success('Successfully logged in');
     } catch (error) {
-      toast.error(error.message || 'Invalid OTP');
+      const msg = getAuthErrorMessage(error);
+      setErrorMessage(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleEmailAuth = async (e, type) => {
-    e.preventDefault();
-    setLoading(true);
+  const handleGoogleSignIn = async () => {
+    setErrorMessage('');
+    if (!isSupabaseConfigured || !supabase) {
+      const msg = getAuthErrorMessage();
+      setErrorMessage(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setGoogleLoading(true);
     try {
-      let result;
-      if (type === 'login') {
-        result = await supabase.auth.signInWithPassword({ email, password });
-      } else {
-        result = await supabase.auth.signUp({ email, password });
-      }
-      if (result.error) throw result.error;
-      setUser(result.data.user);
-      setIsAuthOpen(false);
-      toast.success(`Successfully ${type === 'login' ? 'logged in' : 'signed up'}`);
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin,
+        },
+      });
+      if (error) throw error;
     } catch (error) {
-      toast.error(error.message || `Failed to ${type}`);
-    } finally {
-      setLoading(false);
+      const msg = getAuthErrorMessage(error);
+      setErrorMessage(msg);
+      toast.error(msg);
+      setGoogleLoading(false);
     }
   };
+
+  const activeTarget = authMethod === 'email' ? email : `+91 ${phone}`;
 
   return (
     <AnimatePresence>
       {isAuthOpen && (
         <div className="fixed inset-0 flex items-center justify-center z-[110] px-4">
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="absolute inset-0 bg-black/50"
-            onClick={() => setIsAuthOpen(false)}
+            onClick={handleClose}
           />
           <motion.div
             initial={{ scale: 0.95, opacity: 0 }}
@@ -94,8 +222,9 @@ const AuthModal = () => {
             className="bg-white rounded-2xl shadow-xl w-full max-w-md relative z-10 overflow-hidden"
           >
             <div className="p-6">
-              <button 
-                onClick={() => setIsAuthOpen(false)}
+              <button
+                onClick={handleClose}
+                aria-label="Close login modal"
                 className="absolute top-4 right-4 p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-colors"
               >
                 <X className="w-5 h-5" />
@@ -104,100 +233,164 @@ const AuthModal = () => {
               <h2 className="text-2xl font-heading font-bold text-primary mb-2">
                 {step === 1 ? 'Login or Sign up' : 'Verify OTP'}
               </h2>
-              <p className="text-sm text-gray-500 mb-6">
-                {step === 1 
-                  ? 'Access your orders and saved addresses.' 
-                  : `Enter the OTP sent to +91 ${phone}`
-                }
+              <p className="text-sm text-gray-500 mb-5">
+                {step === 1
+                  ? 'Access your saved cart, orders, and delivery addresses.'
+                  : `Enter the 6-digit code sent to ${activeTarget}`}
               </p>
+
+              {!isSupabaseConfigured && (
+                <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600" />
+                  <span>
+                    Login is currently being configured. You can browse pickles and
+                    order directly via WhatsApp in the meantime.
+                  </span>
+                </div>
+              )}
+
+              {errorMessage && (
+                <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
 
               {step === 1 && (
                 <>
-                  <div className="flex p-1 bg-gray-100 rounded-lg mb-6">
-                    <button
-                      onClick={() => setAuthMethod('phone')}
-                      className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded-md transition-colors ${authMethod === 'phone' ? 'bg-white shadow text-primary' : 'text-gray-500 hover:text-gray-700'}`}
-                    >
-                      <Smartphone className="w-4 h-4" /> Phone
-                    </button>
-                    <button
-                      onClick={() => setAuthMethod('email')}
-                      className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded-md transition-colors ${authMethod === 'email' ? 'bg-white shadow text-primary' : 'text-gray-500 hover:text-gray-700'}`}
-                    >
-                      <Mail className="w-4 h-4" /> Email
-                    </button>
+                  {/* Google Sign-In */}
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignIn}
+                    disabled={googleLoading || loading}
+                    className="w-full h-[46px] rounded-xl border border-gray-300 bg-white hover:bg-gray-50 active:scale-[0.99] transition-all text-gray-800 font-semibold text-sm flex items-center justify-center gap-2.5 disabled:opacity-60"
+                  >
+                    {googleLoading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <GoogleIcon />
+                    )}
+                    <span>Continue with Google</span>
+                  </button>
+
+                  <div className="flex items-center gap-3 my-5">
+                    <div className="flex-1 h-px bg-gray-200" />
+                    <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+                      or
+                    </span>
+                    <div className="flex-1 h-px bg-gray-200" />
                   </div>
 
-                  {authMethod === 'phone' ? (
-                    <form onSubmit={handleSendOTP} className="space-y-4">
+                  {/* Show tab switcher only when Phone OTP feature flag is enabled */}
+                  {PHONE_OTP_ENABLED && (
+                    <div className="flex p-1 bg-gray-100 rounded-lg mb-5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthMethod('email');
+                          setErrorMessage('');
+                        }}
+                        className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded-md transition-colors ${
+                          authMethod === 'email'
+                            ? 'bg-white shadow text-primary'
+                            : 'text-gray-500 hover:text-gray-700'
+                        }`}
+                      >
+                        <Mail className="w-4 h-4" /> Email
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthMethod('phone');
+                          setErrorMessage('');
+                        }}
+                        className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded-md transition-colors ${
+                          authMethod === 'phone'
+                            ? 'bg-white shadow text-primary'
+                            : 'text-gray-500 hover:text-gray-700'
+                        }`}
+                      >
+                        <Smartphone className="w-4 h-4" /> Phone
+                      </button>
+                    </div>
+                  )}
+
+                  {authMethod === 'email' ? (
+                    <form onSubmit={handleSendEmailOTP} className="space-y-4">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Mobile Number</label>
+                        <label
+                          htmlFor="auth-email"
+                          className="block text-sm font-medium text-gray-700 mb-1"
+                        >
+                          Email Address
+                        </label>
+                        <div className="relative">
+                          <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            id="auth-email"
+                            type="email"
+                            required
+                            autoComplete="email"
+                            value={email}
+                            onChange={(e) => {
+                              setEmail(e.target.value);
+                              setErrorMessage('');
+                            }}
+                            className="block w-full rounded-xl border-gray-300 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none sm:text-sm p-3 pl-10 border"
+                            placeholder="you@example.com"
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={loading || !email.trim()}
+                        className="w-full btn-primary text-sm py-3 disabled:opacity-50 flex items-center justify-center gap-2"
+                      >
+                        {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                        {loading ? 'Sending OTP...' : 'Send Email OTP'}
+                      </button>
+                      <p className="text-xs text-gray-500 text-center">
+                        We'll collect your phone number during checkout for delivery
+                        updates.
+                      </p>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleSendPhoneOTP} className="space-y-4">
+                      <div>
+                        <label
+                          htmlFor="auth-phone"
+                          className="block text-sm font-medium text-gray-700 mb-1"
+                        >
+                          Mobile Number
+                        </label>
                         <div className="flex">
-                          <span className="inline-flex items-center px-3 rounded-l-md border border-r-0 border-gray-300 bg-gray-50 text-gray-500 sm:text-sm">
+                          <span className="inline-flex items-center px-3 rounded-l-xl border border-r-0 border-gray-300 bg-gray-50 text-gray-500 sm:text-sm">
                             +91
                           </span>
                           <input
+                            id="auth-phone"
                             type="tel"
                             required
                             pattern="[0-9]{10}"
                             value={phone}
-                            onChange={(e) => setPhone(e.target.value)}
-                            className="flex-1 block w-full rounded-none rounded-r-md border-gray-300 focus:border-primary focus:ring-primary sm:text-sm p-2.5 border"
-                            placeholder="Enter 10 digit number"
+                            onChange={(e) => {
+                              setPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
+                              setErrorMessage('');
+                            }}
+                            className="flex-1 block w-full rounded-none rounded-r-xl border-gray-300 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none sm:text-sm p-3 border"
+                            placeholder="Enter 10-digit number"
                           />
                         </div>
                       </div>
                       <button
                         type="submit"
                         disabled={loading || phone.length !== 10}
-                        className="w-full btn-primary text-sm py-3 disabled:opacity-50"
+                        className="w-full btn-primary text-sm py-3 disabled:opacity-50 flex items-center justify-center gap-2"
                       >
-                        {loading ? 'Sending...' : 'Get OTP'}
+                        {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                        {loading ? 'Sending OTP...' : 'Get OTP'}
                       </button>
                     </form>
-                  ) : (
-                    <div className="space-y-4">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                        <input
-                          type="email"
-                          required
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          className="block w-full rounded-md border-gray-300 focus:border-primary focus:ring-primary sm:text-sm p-2.5 border"
-                          placeholder="you@example.com"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-                        <input
-                          type="password"
-                          required
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          className="block w-full rounded-md border-gray-300 focus:border-primary focus:ring-primary sm:text-sm p-2.5 border"
-                          placeholder="••••••••"
-                        />
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={(e) => handleEmailAuth(e, 'login')}
-                          disabled={loading || !email || !password}
-                          className="flex-1 btn-primary text-sm py-3 disabled:opacity-50"
-                        >
-                          Login
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => handleEmailAuth(e, 'signup')}
-                          disabled={loading || !email || !password}
-                          className="flex-1 btn-secondary text-sm py-3 disabled:opacity-50"
-                        >
-                          Sign Up
-                        </button>
-                      </div>
-                    </div>
                   )}
                 </>
               )}
@@ -205,31 +398,60 @@ const AuthModal = () => {
               {step === 2 && (
                 <form onSubmit={handleVerifyOTP} className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Enter 6-digit OTP</label>
+                    <label
+                      htmlFor="auth-otp"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Enter 6-digit OTP
+                    </label>
                     <input
+                      id="auth-otp"
                       type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
                       required
-                      pattern="[0-9]{6}"
+                      maxLength={8}
                       value={otp}
-                      onChange={(e) => setOtp(e.target.value)}
-                      className="block w-full rounded-md border-gray-300 focus:border-primary focus:ring-primary sm:text-sm p-2.5 border text-center text-xl tracking-[0.5em] font-medium"
+                      onChange={(e) => {
+                        setOtp(e.target.value.replace(/\D/g, ''));
+                        setErrorMessage('');
+                      }}
+                      className="block w-full rounded-xl border-gray-300 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none p-3 border text-center text-xl tracking-[0.45em] font-semibold"
                       placeholder="------"
                     />
                   </div>
                   <button
                     type="submit"
-                    disabled={loading || otp.length !== 6}
-                    className="w-full btn-primary text-sm py-3 disabled:opacity-50"
+                    disabled={loading || otp.length < 6}
+                    className="w-full btn-primary text-sm py-3 disabled:opacity-50 flex items-center justify-center gap-2"
                   >
+                    {loading && <Loader2 className="w-4 h-4 animate-spin" />}
                     {loading ? 'Verifying...' : 'Verify & Login'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setStep(1)}
-                    className="w-full text-sm text-primary font-medium mt-2 hover:underline"
-                  >
-                    Change phone number
-                  </button>
+
+                  <div className="flex items-center justify-between pt-2 text-sm">
+                    <button
+                      type="button"
+                      onClick={resetToInput}
+                      className="inline-flex items-center gap-1 text-gray-600 hover:text-primary font-medium"
+                    >
+                      <ArrowLeft className="w-4 h-4" />
+                      Change {authMethod === 'email' ? 'email' : 'number'}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={cooldown > 0 || loading}
+                      onClick={
+                        authMethod === 'email'
+                          ? handleSendEmailOTP
+                          : handleSendPhoneOTP
+                      }
+                      className="text-primary font-medium hover:underline disabled:text-gray-400 disabled:no-underline"
+                    >
+                      {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}
+                    </button>
+                  </div>
                 </form>
               )}
             </div>
