@@ -17,7 +17,7 @@ export interface Product {
 }
 
 /**
- * Single source of truth for currency, delivery thresholds, images, and contact.
+ * Single source of truth for currency, delivery thresholds, products, and contact.
  * Do NOT hardcode the rupee symbol or product prices anywhere outside this file.
  */
 export const CURRENCY_SYMBOL = '₹';
@@ -29,23 +29,7 @@ export const DELIVERY_CONFIG = {
   flatFee: 50,
 } as const;
 
-/**
- * Replace /public/images/shared-jar.webp with your real jar photo to update
- * the hero, "Our Jars" strip, and every product awaiting its own photo.
- */
-export const HERO_JAR_IMAGE = '/images/shared-jar.webp';
-export const SHARED_JAR_IMAGE = '/images/shared-jar.webp';
-
-/**
- * Add a product `id` here once its dedicated 4:5 WebP (<150KB) photo is placed
- * at /public/images/products/<id>.webp. Until then, cards display the shared
- * jar photo with a flavour-name chip (never repeated old stock jars).
- */
-export const CUSTOM_PRODUCT_PHOTO_IDS = new Set<string>([]);
-
 export const formatPrice = (amount: number): string => `${CURRENCY_SYMBOL}${amount}`;
-
-const productImagePath = (id: string): string => `/images/products/${id}.webp`;
 
 export const products: Product[] = [
   {
@@ -53,7 +37,7 @@ export const products: Product[] = [
     nameHi: 'नींबू का अचार',
     nameEn: 'Lemon Pickle',
     category: 'traditional',
-    image: productImagePath('nimbu'),
+    image: 'mango_pickle',
     variants: [
       { weight: '500g', price: 300 },
       { weight: '1kg', price: 600 },
@@ -66,7 +50,7 @@ export const products: Product[] = [
     nameHi: 'मिक्स अचार',
     nameEn: 'Mix Pickle',
     category: 'traditional',
-    image: productImagePath('mix'),
+    image: 'garlic_pickle',
     variants: [
       { weight: '250g', price: 150 },
       { weight: '500g', price: 300 },
@@ -80,7 +64,7 @@ export const products: Product[] = [
     nameHi: 'लहसुन+अदरक अचार',
     nameEn: 'Garlic & Ginger Pickle',
     category: 'traditional',
-    image: productImagePath('lahsun-adrak'),
+    image: 'garlic_pickle',
     variants: [
       { weight: '500g', price: 300 },
       { weight: '1kg', price: 600 },
@@ -93,7 +77,7 @@ export const products: Product[] = [
     nameHi: 'हरी मिर्च अचार',
     nameEn: 'Green Chilli Pickle',
     category: 'traditional',
-    image: productImagePath('hari-mirch'),
+    image: 'garlic_pickle',
     variants: [
       { weight: '500g', price: 300 },
       { weight: '1kg', price: 600 },
@@ -106,7 +90,7 @@ export const products: Product[] = [
     nameHi: 'गाजर का अचार',
     nameEn: 'Carrot Pickle',
     category: 'traditional',
-    image: productImagePath('gajar'),
+    image: 'mango_pickle',
     variants: [
       { weight: '500g', price: 300 },
       { weight: '1kg', price: 600 },
@@ -119,7 +103,7 @@ export const products: Product[] = [
     nameHi: 'करेला अचार',
     nameEn: 'Bitter Gourd Pickle',
     category: 'traditional',
-    image: productImagePath('karela'),
+    image: 'mango_pickle',
     variants: [
       { weight: '500g', price: 300 },
       { weight: '1kg', price: 600 },
@@ -132,7 +116,7 @@ export const products: Product[] = [
     nameHi: 'आंवला अचार',
     nameEn: 'Amla Pickle',
     category: 'traditional',
-    image: productImagePath('amla'),
+    image: 'mango_pickle',
     variants: [
       { weight: '500g', price: 300 },
       { weight: '1kg', price: 600 },
@@ -145,7 +129,7 @@ export const products: Product[] = [
     nameHi: 'सूरन अचार',
     nameEn: 'Suran (Yam) Pickle',
     category: 'traditional',
-    image: productImagePath('suran'),
+    image: 'mango_pickle',
     variants: [
       { weight: '500g', price: 300 },
       { weight: '1kg', price: 600 },
@@ -158,7 +142,7 @@ export const products: Product[] = [
     nameHi: 'सिंघाड़ा अचार',
     nameEn: 'Singhada (Water Chestnut) Pickle',
     category: 'traditional',
-    image: productImagePath('singhada'),
+    image: 'mango_pickle',
     variants: [
       { weight: '500g', price: 300 },
       { weight: '1kg', price: 600 },
@@ -171,7 +155,7 @@ export const products: Product[] = [
     nameHi: 'कटहल अचार',
     nameEn: 'Kathal (Jackfruit) Pickle',
     category: 'traditional',
-    image: productImagePath('kathal'),
+    image: 'mango_pickle',
     variants: [
       { weight: '500g', price: 300 },
       { weight: '1kg', price: 600 },
@@ -184,7 +168,7 @@ export const products: Product[] = [
     nameHi: 'आम का अचार',
     nameEn: 'Mango Pickle',
     category: 'traditional',
-    image: productImagePath('aam'),
+    image: 'mango_pickle',
     variants: [
       { weight: '500g', price: 300 },
       { weight: '1kg', price: 600 },
@@ -197,7 +181,7 @@ export const products: Product[] = [
     nameHi: 'मूली का अचार',
     nameEn: 'Radish Pickle',
     category: 'traditional',
-    image: productImagePath('mooli'),
+    image: 'mango_pickle',
     variants: [
       { weight: '500g', price: 300 },
       { weight: '1kg', price: 600 },
@@ -210,7 +194,7 @@ export const products: Product[] = [
     nameHi: 'आंवला मुरब्बा',
     nameEn: 'Amla Murabba',
     category: 'traditional',
-    image: productImagePath('amla-murabba'),
+    image: 'mango_pickle',
     variants: [
       { weight: '500g', price: 300 },
       { weight: '1kg', price: 600 },
@@ -223,7 +207,7 @@ export const products: Product[] = [
     nameHi: 'लाल मिर्च अचार',
     nameEn: 'Red Chilli Pickle',
     category: 'traditional',
-    image: productImagePath('lal-mirch'),
+    image: 'garlic_pickle',
     variants: [
       { weight: '500g', price: 500 },
       { weight: '1kg', price: 1000 },
@@ -236,7 +220,7 @@ export const products: Product[] = [
     nameHi: 'मिक्स ड्राई फ्रूट अचार (काजू-बादाम)',
     nameEn: 'Mix Dry Fruit Pickle (Kaju-Badam)',
     category: 'dry-fruit',
-    image: productImagePath('mix-dry-fruit'),
+    image: 'dry_fruit_pickle',
     variants: [
       { weight: '500g', price: 600 },
       { weight: '1kg', price: 1200 },
@@ -272,15 +256,6 @@ export const getDeliveryCharge = (subtotal: number): number =>
 export const getAmountForFreeDelivery = (subtotal: number): number =>
   Math.max(0, DELIVERY_CONFIG.freeAbove - subtotal);
 
-export const resolveProductImage = (
-  product: Product
-): { src: string; isSharedFallback: boolean } => {
-  if (CUSTOM_PRODUCT_PHOTO_IDS.has(product.id)) {
-    return { src: product.image, isSharedFallback: false };
-  }
-  return { src: SHARED_JAR_IMAGE, isSharedFallback: true };
-};
-
 export const buildProductWhatsAppUrl = (product: Product, weight?: string): string => {
   const variant = getVariant(product, weight);
   const message = variant
@@ -308,4 +283,3 @@ export const buildPreorderWhatsAppUrl = (details: {
   const message = `*New Preorder*\n\n*Name:* ${details.name}\n*Phone:* ${details.phone}\n*Pickle:* ${pickleDetails} (${details.quantity} jar)\n*Delivery:* ${details.delivery}\n*Notes:* ${details.notes || 'None'}`;
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 };
-

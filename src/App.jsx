@@ -5,7 +5,6 @@ import Lenis from 'lenis';
 import { Toaster } from 'react-hot-toast';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
-import OurJarsStrip from './components/OurJarsStrip';
 import ProductGrid from './components/ProductGrid';
 import Process from './components/Process';
 import Story from './components/Story';
@@ -25,7 +24,6 @@ import { syncCartOnLogin } from './lib/cartSync';
 const StorefrontHome = () => (
   <>
     <Hero />
-    <OurJarsStrip />
     <ProductGrid />
 
     {/* Heritage & Trust Group */}

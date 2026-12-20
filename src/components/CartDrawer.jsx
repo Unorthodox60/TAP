@@ -2,7 +2,6 @@ import React from 'react';
 import { X, Trash2, Plus, Minus, ShoppingBag } from 'lucide-react';
 import { useStore, resolveCartItems, getCartSubtotal } from '../store/useStore';
 import { motion, AnimatePresence } from 'framer-motion';
-import ProductImage from './ProductImage';
 import { formatPrice } from '../data/products';
 
 const CartDrawer = () => {
@@ -71,10 +70,11 @@ const CartDrawer = () => {
                       key={`${item.id}-${item.weight}`}
                       className="flex gap-4 border-b pb-4"
                     >
-                      <div className="w-16 rounded-lg overflow-hidden flex-shrink-0">
-                        <ProductImage
-                          product={item.product}
-                          chipSize="sm"
+                      <div className="w-20 h-20 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
+                        <img
+                          src={`/images/${item.product.image}.jpg`}
+                          alt={item.product.nameEn}
+                          className="w-full h-full object-cover"
                         />
                       </div>
                       <div className="flex-1 flex flex-col">
@@ -98,7 +98,7 @@ const CartDrawer = () => {
                           </button>
                         </div>
 
-                        <div className="mt-auto flex justify-between items-center pt-2">
+                        <div className="mt-auto flex justify-between items-center">
                           <div className="flex items-center border rounded-md">
                             <button
                               onClick={() =>

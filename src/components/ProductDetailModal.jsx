@@ -4,7 +4,6 @@ import { useStore } from '../store/useStore';
 import { supabase, isSupabaseConfigured, getAuthErrorMessage } from '../lib/supabase';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
-import ProductImage from './ProductImage';
 import { formatPrice } from '../data/products';
 
 const ProductDetailModal = ({ isOpen, onClose, product }) => {
@@ -56,9 +55,9 @@ const ProductDetailModal = ({ isOpen, onClose, product }) => {
   const averageRating =
     reviews.length > 0
       ? (
-          reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) /
-          reviews.length
-        ).toFixed(1)
+        reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) /
+        reviews.length
+      ).toFixed(1)
       : null;
 
   const handleAddToCart = () => {
@@ -143,8 +142,12 @@ const ProductDetailModal = ({ isOpen, onClose, product }) => {
 
           <div className="overflow-y-auto">
             <div className="flex flex-col md:flex-row p-6 gap-8 border-b">
-              <div className="w-full md:w-1/2 rounded-xl overflow-hidden flex-shrink-0">
-                <ProductImage product={product} />
+              <div className="w-full md:w-1/2 aspect-square bg-gray-100 rounded-xl overflow-hidden flex-shrink-0">
+                <img
+                  src={`/images/${product.image}.jpg`}
+                  alt={product.nameEn}
+                  className="w-full h-full object-cover"
+                />
               </div>
 
               <div className="flex-1 flex flex-col">
@@ -159,11 +162,10 @@ const ProductDetailModal = ({ isOpen, onClose, product }) => {
                       {[...Array(5)].map((_, i) => (
                         <Star
                           key={i}
-                          className={`w-5 h-5 ${
-                            i < Math.round(Number(averageRating))
+                          className={`w-5 h-5 ${i < Math.round(Number(averageRating))
                               ? 'fill-current'
                               : 'text-gray-300'
-                          }`}
+                            }`}
                         />
                       ))}
                     </div>
@@ -186,11 +188,10 @@ const ProductDetailModal = ({ isOpen, onClose, product }) => {
                         <button
                           key={variant.weight}
                           onClick={() => setSelectedWeightIdx(idx)}
-                          className={`px-4 py-2 text-sm font-medium rounded-full border transition-colors ${
-                            selectedWeightIdx === idx
+                          className={`px-4 py-2 text-sm font-medium rounded-full border transition-colors ${selectedWeightIdx === idx
                               ? 'bg-primary text-white border-primary'
                               : 'bg-white text-gray-700 border-gray-300 hover:border-primary'
-                          }`}
+                            }`}
                         >
                           {variant.weight}
                         </button>
@@ -206,12 +207,9 @@ const ProductDetailModal = ({ isOpen, onClose, product }) => {
                   <button
                     onClick={handleAddToCart}
                     disabled={!product.inStock || !hasVariants}
-                    className="h-[48px] w-full rounded-[10px] bg-[#1B4D2E] hover:bg-[#153e24] active:scale-[0.98] transition-all duration-[120ms] ease-out text-[#FDFBF7] font-semibold text-[15px] flex items-center justify-center gap-2 shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] disabled:bg-stone-200 disabled:text-stone-500 disabled:cursor-not-allowed"
+                    className="w-full btn-primary py-4 text-lg flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <ShoppingCart
-                      size={18}
-                      className="text-current flex-shrink-0"
-                    />
+                    <ShoppingCart className="w-5 h-5" />
                     {product.inStock ? 'Add to Cart' : 'Out of stock'}
                   </button>
                 </div>
@@ -257,11 +255,10 @@ const ProductDetailModal = ({ isOpen, onClose, product }) => {
                           onClick={() =>
                             setNewReview({ ...newReview, rating: star })
                           }
-                          className={`p-1 ${
-                            star <= newReview.rating
+                          className={`p-1 ${star <= newReview.rating
                               ? 'text-yellow-400'
                               : 'text-gray-300'
-                          }`}
+                            }`}
                         >
                           <Star className="w-8 h-8 fill-current" />
                         </button>
@@ -329,11 +326,10 @@ const ProductDetailModal = ({ isOpen, onClose, product }) => {
                             {[...Array(5)].map((_, i) => (
                               <Star
                                 key={i}
-                                className={`w-3 h-3 ${
-                                  i < review.rating
+                                className={`w-3 h-3 ${i < review.rating
                                     ? 'fill-current'
                                     : 'text-gray-300'
-                                }`}
+                                  }`}
                               />
                             ))}
                           </div>
