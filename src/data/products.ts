@@ -283,3 +283,34 @@ export const buildPreorderWhatsAppUrl = (details: {
   const message = `*New Preorder*\n\n*Name:* ${details.name}\n*Phone:* ${details.phone}\n*Pickle:* ${pickleDetails} (${details.quantity} jar)\n*Delivery:* ${details.delivery}\n*Notes:* ${details.notes || 'None'}`;
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 };
+
+export const buildOrderWhatsAppUrl = (details: {
+  orderId: string;
+  name: string;
+  phone: string;
+  street: string;
+  landmark?: string;
+  pincode: string;
+  items: Array<{ nameHi: string; weight: string; quantity: number; lineTotal: number }>;
+  subtotal: number;
+  deliveryCharge: number;
+  total: number;
+  paymentStatus: string;
+  notes?: string;
+}): string => {
+  const shortId = details.orderId.slice(0, 8);
+  const itemsText = details.items
+    .map(
+      (item) =>
+        `• ${item.quantity}x ${item.nameHi} (${item.weight}) - ${formatPrice(item.lineTotal)}`
+    )
+    .join('\n');
+
+  const deliveryText =
+    details.deliveryCharge === 0 ? 'FREE' : formatPrice(details.deliveryCharge);
+  const addressLine = `${details.street}${details.landmark ? `, ${details.landmark}` : ''} - ${details.pincode}`;
+
+  const message = `*New Order #${shortId}*\n\n*Name:* ${details.name}\n*Phone:* ${details.phone}\n*Address:* ${addressLine}\n\n*Items:*\n${itemsText}\n\n*Subtotal:* ${formatPrice(details.subtotal)}\n*Delivery:* ${deliveryText}\n*Total:* ${formatPrice(details.total)}\n*Payment:* ${details.paymentStatus}${details.notes ? `\n*Notes:* ${details.notes}` : ''}`;
+
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+};

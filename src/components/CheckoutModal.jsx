@@ -13,6 +13,7 @@ import {
   formatPrice,
   getDeliveryCharge,
   getAmountForFreeDelivery,
+  buildOrderWhatsAppUrl,
 } from '../data/products';
 
 const loadRazorpay = () =>
@@ -37,6 +38,7 @@ const CheckoutModal = ({ isOpen, onClose }) => {
 
   const [step, setStep] = useState(1); // 1: form, 3: success
   const [placedOrderId, setPlacedOrderId] = useState('');
+  const [placedOrderWhatsappUrl, setPlacedOrderWhatsappUrl] = useState('');
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [saveAddress, setSaveAddress] = useState(true);
   const [address, setAddress] = useState({
@@ -59,6 +61,7 @@ const CheckoutModal = ({ isOpen, onClose }) => {
     if (!isOpen) return;
     setStep(1);
     setPlacedOrderId('');
+    setPlacedOrderWhatsappUrl('');
     setAddress((prev) => ({
       ...prev,
       name: prev.name || profile?.full_name || '',
@@ -166,7 +169,35 @@ const CheckoutModal = ({ isOpen, onClose }) => {
     const { error: itemsError } = await supabase.from('order_items').insert(itemRows);
     if (itemsError) throw itemsError;
 
+    const whatsappUrl = buildOrderWhatsAppUrl({
+      orderId: order.id,
+      name: address.name.trim(),
+      phone: cleanPhone,
+      street: address.street.trim(),
+      landmark: address.landmark.trim(),
+      pincode: address.pincode.replace(/\D/g, ''),
+      items: resolvedItems.map((item) => ({
+        nameHi: item.product.nameHi,
+        weight: item.weight,
+        quantity: item.quantity,
+        lineTotal: item.price * item.quantity,
+      })),
+      subtotal,
+      deliveryCharge,
+      total,
+      paymentStatus,
+      notes: notes.trim(),
+    });
+
+    // Trigger admin email notification non-blockingly
+    supabase.functions
+      .invoke('notify-order', { body: { orderId: order.id } })
+      .catch(() => {
+        // Order is already saved; notification failure must not block checkout
+      });
+
     setPlacedOrderId(order.id);
+    setPlacedOrderWhatsappUrl(whatsappUrl);
     clearCart({ syncRemote: true });
     setStep(3);
     toast.success('Order placed successfully!');
@@ -294,13 +325,25 @@ const CheckoutModal = ({ isOpen, onClose }) => {
                   Order ID: {placedOrderId.slice(0, 8)}
                 </p>
               )}
-              <p className="text-gray-600 mb-8 max-w-md">
+              <p className="text-gray-600 mb-6 max-w-md">
                 Thank you for your order! We have saved it to your account. You can
                 track its status anytime under <strong>My Orders</strong>.
               </p>
-              <button onClick={onClose} className="btn-primary py-3 px-8">
-                Continue Shopping
-              </button>
+              <div className="flex flex-col sm:flex-row gap-3">
+                {placedOrderWhatsappUrl && (
+                  <a
+                    href={placedOrderWhatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary py-3 px-6 bg-[#4CAF50] hover:bg-[#45a049] border-[#4CAF50] hover:border-[#45a049] !text-white"
+                  >
+                    Send Order on WhatsApp
+                  </a>
+                )}
+                <button onClick={onClose} className="btn-secondary py-3 px-8">
+                  Continue Shopping
+                </button>
+              </div>
             </div>
           ) : (
             <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
