@@ -8,6 +8,9 @@ import {
   RefreshCw,
   Loader2,
   CheckCircle2,
+  MessageSquare,
+  Star,
+  Trash2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useStore } from '../store/useStore';
@@ -15,10 +18,10 @@ import {
   supabase,
   isSupabaseConfigured,
   isAdminUser,
-  ADMIN_EMAIL,
+  ADMIN_EMAILS,
   getAuthErrorMessage,
 } from '../lib/supabase';
-import { formatPrice } from '../data/products';
+import { formatPrice, getProductById } from '../data/products';
 
 const ORDER_STATUSES = ['Placed', 'Packed', 'Shipped', 'Delivered'];
 
@@ -34,9 +37,10 @@ const AdminPage = () => {
   const authLoading = useStore((state) => state.authLoading);
   const setIsAuthOpen = useStore((state) => state.setIsAuthOpen);
 
-  const [tab, setTab] = useState('orders'); // orders | users
+  const [tab, setTab] = useState('orders'); // orders | users | reviews
   const [orders, setOrders] = useState([]);
   const [users, setUsers] = useState([]);
+  const [reviews, setReviews] = useState([]);
   const [loadingData, setLoadingData] = useState(false);
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
 
@@ -46,13 +50,17 @@ const AdminPage = () => {
     if (!isSupabaseConfigured || !supabase || !authorized) return;
     setLoadingData(true);
 
-    const [ordersRes, usersRes] = await Promise.all([
+    const [ordersRes, usersRes, reviewsRes] = await Promise.all([
       supabase
         .from('orders')
         .select('*, order_items(*)')
         .order('created_at', { ascending: false }),
       supabase
         .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('reviews')
         .select('*')
         .order('created_at', { ascending: false }),
     ]);
@@ -69,8 +77,25 @@ const AdminPage = () => {
       setUsers(usersRes.data || []);
     }
 
+    if (reviewsRes.error) {
+      toast.error(getAuthErrorMessage(reviewsRes.error));
+    } else {
+      setReviews(reviewsRes.data || []);
+    }
+
     setLoadingData(false);
   }, [authorized]);
+
+  const handleDeleteReview = async (reviewId) => {
+    if (!isSupabaseConfigured || !supabase || !authorized) return;
+    const { error } = await supabase.from('reviews').delete().eq('id', reviewId);
+    if (error) {
+      toast.error(getAuthErrorMessage(error));
+    } else {
+      setReviews((prev) => prev.filter((review) => review.id !== reviewId));
+      toast.success('Review deleted');
+    }
+  };
 
   useEffect(() => {
     fetchAdminData();
@@ -143,7 +168,7 @@ const AdminPage = () => {
           </h1>
           <p className="text-sm text-gray-600">
             Signed in as <strong>{user.email}</strong>. This dashboard is
-            restricted to the store owner ({ADMIN_EMAIL}).
+            restricted to the store owners ({ADMIN_EMAILS.join(', ')}).
           </p>
           <Link to="/" className="btn-primary py-2.5 px-6 text-sm inline-flex">
             Return to Storefront
@@ -242,6 +267,17 @@ const AdminPage = () => {
         >
           <Users className="w-4 h-4" />
           Users ({users.length})
+        </button>
+        <button
+          onClick={() => setTab('reviews')}
+          className={`flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-colors ${
+            tab === 'reviews'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          <MessageSquare className="w-4 h-4" />
+          Reviews ({reviews.length})
         </button>
       </div>
 
@@ -352,6 +388,56 @@ const AdminPage = () => {
                       </div>
                     </div>
                   )}
+                </div>
+              );
+            })}
+          </div>
+        )
+      ) : tab === 'reviews' ? (
+        reviews.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center text-gray-500">
+            No customer reviews yet.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {reviews.map((review) => {
+              const product = getProductById(review.product_id);
+              return (
+                <div
+                  key={review.id}
+                  className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs flex justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-gray-900">
+                        {review.author_name}
+                      </span>
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+                        {product ? product.nameHi : review.product_id}
+                      </span>
+                      <span className="text-xs text-gray-400">
+                        {new Date(review.created_at).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <div className="flex text-yellow-400">
+                      {[...Array(5)].map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`w-3.5 h-3.5 ${
+                            i < review.rating ? 'fill-current' : 'text-gray-300'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <p className="text-sm text-gray-700 pt-1">{review.comment}</p>
+                  </div>
+                  <button
+                    onClick={() => handleDeleteReview(review.id)}
+                    aria-label="Delete review"
+                    className="text-red-400 hover:text-red-600 p-2 h-fit rounded-lg hover:bg-red-50 transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               );
             })}

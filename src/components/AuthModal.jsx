@@ -1,5 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { X, Smartphone, Mail, AlertCircle, Loader2, ArrowLeft } from 'lucide-react';
+import {
+  X,
+  Smartphone,
+  Mail,
+  AlertCircle,
+  Loader2,
+  ArrowLeft,
+  CheckCircle2,
+} from 'lucide-react';
 import { useStore } from '../store/useStore';
 import {
   supabase,
@@ -37,11 +45,11 @@ const AuthModal = () => {
   const isAuthOpen = useStore((state) => state.isAuthOpen);
   const setIsAuthOpen = useStore((state) => state.setIsAuthOpen);
 
-  const [authMethod, setAuthMethod] = useState('email'); // email (primary) | phone (feature-flagged)
+  const [authMethod, setAuthMethod] = useState('email'); // email (Magic Link) | phone (feature-flagged)
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
-  const [step, setStep] = useState(1); // 1: enter email/phone, 2: verify OTP
+  const [step, setStep] = useState(1); // 1: enter email/phone, 2: link sent / verify SMS OTP
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -64,7 +72,7 @@ const AuthModal = () => {
     setErrorMessage('');
   };
 
-  const handleSendEmailOTP = async (e) => {
+  const handleSendEmailLink = async (e) => {
     e?.preventDefault();
     setErrorMessage('');
 
@@ -87,13 +95,14 @@ const AuthModal = () => {
         email: normalizedEmail,
         options: {
           shouldCreateUser: true,
+          emailRedirectTo: window.location.origin,
         },
       });
       if (error) throw error;
       setEmail(normalizedEmail);
       setStep(2);
       setCooldown(RESEND_COOLDOWN_SECONDS);
-      toast.success('OTP sent! Please check your email inbox (and spam folder).');
+      toast.success('Login link sent! Check your email inbox (and Spam folder).');
     } catch (error) {
       const msg = getAuthErrorMessage(error);
       setErrorMessage(msg);
@@ -137,7 +146,7 @@ const AuthModal = () => {
     }
   };
 
-  const handleVerifyOTP = async (e) => {
+  const handleVerifyPhoneOTP = async (e) => {
     e.preventDefault();
     setErrorMessage('');
 
@@ -154,12 +163,11 @@ const AuthModal = () => {
 
     setLoading(true);
     try {
-      const payload =
-        authMethod === 'email'
-          ? { email: email.trim().toLowerCase(), token: cleanOtp, type: 'email' }
-          : { phone: `+91${phone}`, token: cleanOtp, type: 'sms' };
-
-      const { error } = await supabase.auth.verifyOtp(payload);
+      const { error } = await supabase.auth.verifyOtp({
+        phone: `+91${phone}`,
+        token: cleanOtp,
+        type: 'sms',
+      });
       if (error) throw error;
 
       toast.success('Welcome! You are logged in.');
@@ -202,12 +210,10 @@ const AuthModal = () => {
     }
   };
 
-  const activeTarget = authMethod === 'email' ? email : `+91 ${phone}`;
-
   return (
     <AnimatePresence>
       {isAuthOpen && (
-        <div className="fixed inset-0 flex items-center justify-center z-[110] px-4">
+        <div className="fixed inset-0 flex items-center justify-center z-[130] px-4">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -231,12 +237,18 @@ const AuthModal = () => {
               </button>
 
               <h2 className="text-2xl font-heading font-bold text-primary mb-2">
-                {step === 1 ? 'Login or Sign up' : 'Verify OTP'}
+                {step === 1
+                  ? 'Login or Sign up'
+                  : authMethod === 'email'
+                  ? 'Check Your Email'
+                  : 'Verify OTP'}
               </h2>
               <p className="text-sm text-gray-500 mb-5">
                 {step === 1
                   ? 'Access your saved cart, orders, and delivery addresses.'
-                  : `Enter the 6-digit code sent to ${activeTarget}`}
+                  : authMethod === 'email'
+                  ? `We sent a sign-in link to ${email}`
+                  : `Enter the 6-digit code sent to +91 ${phone}`}
               </p>
 
               {!isSupabaseConfigured && (
@@ -316,7 +328,7 @@ const AuthModal = () => {
                   )}
 
                   {authMethod === 'email' ? (
-                    <form onSubmit={handleSendEmailOTP} className="space-y-4">
+                    <form onSubmit={handleSendEmailLink} className="space-y-4">
                       <div>
                         <label
                           htmlFor="auth-email"
@@ -347,11 +359,11 @@ const AuthModal = () => {
                         className="w-full btn-primary text-sm py-3 disabled:opacity-50 flex items-center justify-center gap-2"
                       >
                         {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                        {loading ? 'Sending OTP...' : 'Send Email OTP'}
+                        {loading ? 'Sending Link...' : 'Send Login Link'}
                       </button>
                       <p className="text-xs text-gray-500 text-center">
-                        We'll collect your phone number during checkout for delivery
-                        updates.
+                        No password needed — we'll email you a one-click sign-in
+                        link. Phone number is collected at checkout.
                       </p>
                     </form>
                   ) : (
@@ -395,8 +407,51 @@ const AuthModal = () => {
                 </>
               )}
 
-              {step === 2 && (
-                <form onSubmit={handleVerifyOTP} className="space-y-4">
+              {step === 2 && authMethod === 'email' && (
+                <div className="space-y-5">
+                  <div className="rounded-xl border border-green-200 bg-green-50 p-4 text-center space-y-2">
+                    <CheckCircle2 className="w-10 h-10 text-green-600 mx-auto" />
+                    <p className="text-sm font-semibold text-green-900">
+                      Open your email and click the &ldquo;Sign in&rdquo; link
+                    </p>
+                    <p className="text-xs text-green-800/80">
+                      You&apos;ll be signed in automatically when the link opens.
+                      Don&apos;t see it? Check your Spam or Promotions folder.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleClose}
+                    className="w-full btn-primary text-sm py-3"
+                  >
+                    Done
+                  </button>
+
+                  <div className="flex items-center justify-between pt-1 text-sm">
+                    <button
+                      type="button"
+                      onClick={resetToInput}
+                      className="inline-flex items-center gap-1 text-gray-600 hover:text-primary font-medium"
+                    >
+                      <ArrowLeft className="w-4 h-4" />
+                      Change email
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={cooldown > 0 || loading}
+                      onClick={handleSendEmailLink}
+                      className="text-primary font-medium hover:underline disabled:text-gray-400 disabled:no-underline"
+                    >
+                      {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend link'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {step === 2 && authMethod === 'phone' && (
+                <form onSubmit={handleVerifyPhoneOTP} className="space-y-4">
                   <div>
                     <label
                       htmlFor="auth-otp"
@@ -436,17 +491,13 @@ const AuthModal = () => {
                       className="inline-flex items-center gap-1 text-gray-600 hover:text-primary font-medium"
                     >
                       <ArrowLeft className="w-4 h-4" />
-                      Change {authMethod === 'email' ? 'email' : 'number'}
+                      Change number
                     </button>
 
                     <button
                       type="button"
                       disabled={cooldown > 0 || loading}
-                      onClick={
-                        authMethod === 'email'
-                          ? handleSendEmailOTP
-                          : handleSendPhoneOTP
-                      }
+                      onClick={handleSendPhoneOTP}
                       className="text-primary font-medium hover:underline disabled:text-gray-400 disabled:no-underline"
                     >
                       {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}

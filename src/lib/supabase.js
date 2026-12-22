@@ -23,12 +23,24 @@ export const supabase = isSupabaseConfigured
     })
   : null;
 
-export const ADMIN_EMAIL = (
-  import.meta.env.VITE_ADMIN_EMAIL || 'aryantripathi198@gmail.com'
-).toLowerCase();
+const DEFAULT_ADMIN_EMAILS = [
+  'aryantripathi198@gmail.com',
+  'triveniacharprayagraj@gmail.com',
+];
+
+const envAdminEmails = (import.meta.env.VITE_ADMIN_EMAIL || '')
+  .split(',')
+  .map((email) => email.trim().toLowerCase())
+  .filter(Boolean);
+
+export const ADMIN_EMAILS = Array.from(
+  new Set([...DEFAULT_ADMIN_EMAILS, ...envAdminEmails])
+);
+
+export const ADMIN_EMAIL = ADMIN_EMAILS[0];
 
 export const isAdminUser = (user) =>
-  Boolean(user?.email && user.email.toLowerCase() === ADMIN_EMAIL);
+  Boolean(user?.email && ADMIN_EMAILS.includes(user.email.toLowerCase()));
 
 /**
  * Phone OTP tab stays hidden until an SMS provider with India DLT is configured.
@@ -70,18 +82,18 @@ export const getAuthErrorMessage = (error) => {
     raw.includes('too many') ||
     raw.includes('security purposes')
   ) {
-    return 'Too many attempts. Please wait a minute before requesting another OTP.';
+    return 'Too many attempts. Please wait a minute before trying again.';
   }
 
   if (code === 'otp_expired' || raw.includes('expired')) {
-    return 'This OTP has expired. Please request a new code.';
+    return 'This login link/code has expired. Please request a new one.';
   }
 
   if (
     raw.includes('invalid') &&
     (raw.includes('otp') || raw.includes('token'))
   ) {
-    return 'Wrong OTP code. Please check the 6-digit code in your email and try again.';
+    return 'Invalid code or link. Please check your email and try again.';
   }
 
   if (raw.includes('email address') && raw.includes('invalid')) {
@@ -89,11 +101,11 @@ export const getAuthErrorMessage = (error) => {
   }
 
   if (raw.includes('provider is not enabled') || raw.includes('unsupported provider')) {
-    return 'This sign-in method is not enabled yet. Please use Email OTP instead.';
+    return 'This sign-in method is not enabled yet. Please use Email login instead.';
   }
 
   if (raw.includes('user not found')) {
-    return 'No account found for this email yet. Request an OTP to sign up automatically.';
+    return 'No account found for this email yet. Request a login link to sign up automatically.';
   }
 
   return error?.message || 'Something went wrong. Please try again.';

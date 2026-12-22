@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Star, ShoppingCart, MessageSquare, Loader2 } from 'lucide-react';
+import { X, Star, ShoppingCart, MessageSquare, Loader2, Trash2 } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { supabase, isSupabaseConfigured, getAuthErrorMessage } from '../lib/supabase';
 import toast from 'react-hot-toast';
@@ -16,6 +16,7 @@ const ProductDetailModal = ({ isOpen, onClose, product }) => {
   const [selectedWeightIdx, setSelectedWeightIdx] = useState(0);
   const [reviews, setReviews] = useState([]);
   const [loadingReviews, setLoadingReviews] = useState(false);
+  const [reviewsError, setReviewsError] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
   const [newReview, setNewReview] = useState({ rating: 5, text: '' });
   const [showReviewForm, setShowReviewForm] = useState(false);
@@ -27,15 +28,20 @@ const ProductDetailModal = ({ isOpen, onClose, product }) => {
 
     let cancelled = false;
     setLoadingReviews(true);
+    setReviewsError('');
 
     supabase
       .from('reviews')
-      .select('id, author_name, rating, comment, created_at')
+      .select('id, user_id, author_name, rating, comment, created_at')
       .eq('product_id', product.id)
       .order('created_at', { ascending: false })
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (!cancelled) {
-          setReviews(data || []);
+          if (error) {
+            setReviewsError(getAuthErrorMessage(error));
+          } else {
+            setReviews(data || []);
+          }
           setLoadingReviews(false);
         }
       });
@@ -98,7 +104,7 @@ const ProductDetailModal = ({ isOpen, onClose, product }) => {
         rating: newReview.rating,
         comment: newReview.text.trim(),
       })
-      .select('id, author_name, rating, comment, created_at')
+      .select('id, user_id, author_name, rating, comment, created_at')
       .single();
 
     if (error) {
@@ -110,6 +116,20 @@ const ProductDetailModal = ({ isOpen, onClose, product }) => {
       toast.success('Review submitted successfully!');
     }
     setSubmittingReview(false);
+  };
+
+  const handleDeleteReview = async (reviewId) => {
+    if (!isSupabaseConfigured || !supabase || !user?.id) return;
+    const { error } = await supabase
+      .from('reviews')
+      .delete()
+      .eq('id', reviewId);
+    if (error) {
+      toast.error(getAuthErrorMessage(error));
+      return;
+    }
+    setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+    toast.success('Review deleted');
   };
 
   return (
@@ -306,6 +326,10 @@ const ProductDetailModal = ({ isOpen, onClose, product }) => {
                 <div className="py-8 flex justify-center">
                   <Loader2 className="w-6 h-6 animate-spin text-primary" />
                 </div>
+              ) : reviewsError ? (
+                <p className="text-sm text-red-600 py-6 text-center">
+                  Could not load reviews: {reviewsError}
+                </p>
               ) : reviews.length === 0 ? (
                 <p className="text-sm text-gray-500 py-6 text-center">
                   No reviews yet. Be the first to share your taste!
@@ -334,9 +358,21 @@ const ProductDetailModal = ({ isOpen, onClose, product }) => {
                             ))}
                           </div>
                         </div>
-                        <span className="text-xs text-gray-400">
-                          {new Date(review.created_at).toLocaleDateString('en-IN')}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-gray-400">
+                            {new Date(review.created_at).toLocaleDateString('en-IN')}
+                          </span>
+                          {user?.id && review.user_id === user.id && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteReview(review.id)}
+                              aria-label="Delete review"
+                              className="text-red-400 hover:text-red-600 p-1"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <p className="text-gray-600 text-sm mt-2">{review.comment}</p>
                     </div>
