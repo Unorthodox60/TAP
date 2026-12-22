@@ -1,6 +1,6 @@
 # Triveni Achar — Supabase & Vercel Setup Checklist
 
-Follow these steps in order to activate Email OTP login, Google Sign-In, saved carts/orders/addresses/reviews, and the protected `/admin` dashboard (`aryantripathi058@gmail.com`).
+Follow these steps in order to activate Email OTP login, Google Sign-In, saved carts/orders/addresses/reviews, and the protected `/admin` dashboard (`aryantripathi198@gmail.com`).
 
 ## 1. Create Supabase Project
 1. Go to https://supabase.com/dashboard and create a new project (region: **South Asia (Mumbai)** for lowest latency in India).
@@ -11,7 +11,7 @@ Follow these steps in order to activate Email OTP login, Google Sign-In, saved c
 2. Copy and paste the full contents of [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql).
 3. Click **Run**. This creates:
    - `profiles`, `addresses`, `orders`, `order_items`, `reviews`, `cart_items`
-   - Automatic `on_auth_user_created` trigger (creates a `profiles` row for every signup and marks `aryantripathi058@gmail.com` as `admin`)
+   - Automatic `on_auth_user_created` trigger (creates a `profiles` row for every signup and marks `aryantripathi198@gmail.com` as `admin`)
    - Row-Level Security (RLS) ON for all 6 tables so users can only read/write their own rows.
 
 ## 3. Configure Authentication & Redirect URLs
@@ -47,7 +47,7 @@ In Supabase Dashboard → **Project Settings → API**:
    ```env
    VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
    VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY
-   VITE_ADMIN_EMAIL=aryantripathi058@gmail.com
+   VITE_ADMIN_EMAIL=aryantripathi198@gmail.com
    VITE_ENABLE_PHONE_OTP=false
    ```
 2. **Vercel production**: go to Vercel Dashboard → `triveni-achar-prayagraj` → **Settings → Environment Variables**, add the exact same variables (Production + Preview + Development), and **Redeploy**.
@@ -58,7 +58,7 @@ In Supabase Dashboard → **Project Settings → API**:
 1. **Email OTP on live URL**: Open `https://triveni-achar-prayagraj.vercel.app`, click Login, enter an email, receive the 6-digit OTP, and sign in.
 2. **New user in both tables**: Confirm the user appears in **Authentication → Users** AND in **Table Editor → `profiles`**.
 3. **Cart persists across refresh/login**: Log in, add a pickle to cart, refresh (and test in another browser/incognito logging in with the same email) — the cart persists.
-4. **Admin page**: Sign in as `aryantripathi058@gmail.com` and visit `/admin`. Update an order status (`Placed` → `Packed` → `Shipped` → `Delivered`). Verify another email sees **Access Denied**.
+4. **Admin page**: Sign in as `aryantripathi198@gmail.com` and visit `/admin`. Update an order status (`Placed` → `Packed` → `Shipped` → `Delivered`). Verify another email sees **Access Denied**.
 5. **RLS isolation test (User A vs User B)**:
    - Sign in as User A, place an order and add an address.
    - Sign in as User B in an incognito window.

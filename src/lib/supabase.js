@@ -24,7 +24,7 @@ export const supabase = isSupabaseConfigured
   : null;
 
 export const ADMIN_EMAIL = (
-  import.meta.env.VITE_ADMIN_EMAIL || 'aryantripathi058@gmail.com'
+  import.meta.env.VITE_ADMIN_EMAIL || 'aryantripathi198@gmail.com'
 ).toLowerCase();
 
 export const isAdminUser = (user) =>
