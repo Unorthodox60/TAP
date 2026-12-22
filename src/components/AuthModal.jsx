@@ -13,6 +13,7 @@ import {
   supabase,
   isSupabaseConfigured,
   PHONE_OTP_ENABLED,
+  GOOGLE_LOGIN_ENABLED,
   getAuthErrorMessage,
 } from '../lib/supabase';
 import toast from 'react-hot-toast';
@@ -270,28 +271,32 @@ const AuthModal = () => {
 
               {step === 1 && (
                 <>
-                  {/* Google Sign-In */}
-                  <button
-                    type="button"
-                    onClick={handleGoogleSignIn}
-                    disabled={googleLoading || loading}
-                    className="w-full h-[46px] rounded-xl border border-gray-300 bg-white hover:bg-gray-50 active:scale-[0.99] transition-all text-gray-800 font-semibold text-sm flex items-center justify-center gap-2.5 disabled:opacity-60"
-                  >
-                    {googleLoading ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <GoogleIcon />
-                    )}
-                    <span>Continue with Google</span>
-                  </button>
+                  {/* Google Sign-In (hidden behind VITE_ENABLE_GOOGLE_LOGIN until enabled in Supabase) */}
+                  {GOOGLE_LOGIN_ENABLED && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleGoogleSignIn}
+                        disabled={googleLoading || loading}
+                        className="w-full h-[46px] rounded-xl border border-gray-300 bg-white hover:bg-gray-50 active:scale-[0.99] transition-all text-gray-800 font-semibold text-sm flex items-center justify-center gap-2.5 disabled:opacity-60"
+                      >
+                        {googleLoading ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <GoogleIcon />
+                        )}
+                        <span>Continue with Google</span>
+                      </button>
 
-                  <div className="flex items-center gap-3 my-5">
-                    <div className="flex-1 h-px bg-gray-200" />
-                    <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">
-                      or
-                    </span>
-                    <div className="flex-1 h-px bg-gray-200" />
-                  </div>
+                      <div className="flex items-center gap-3 my-5">
+                        <div className="flex-1 h-px bg-gray-200" />
+                        <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          or
+                        </span>
+                        <div className="flex-1 h-px bg-gray-200" />
+                      </div>
+                    </>
+                  )}
 
                   {/* Show tab switcher only when Phone OTP feature flag is enabled */}
                   {PHONE_OTP_ENABLED && (

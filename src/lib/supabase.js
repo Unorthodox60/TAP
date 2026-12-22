@@ -49,6 +49,14 @@ export const isAdminUser = (user) =>
 export const PHONE_OTP_ENABLED = import.meta.env.VITE_ENABLE_PHONE_OTP === 'true';
 
 /**
+ * Google Sign-In stays hidden until enabled in Supabase Dashboard
+ * (Authentication -> Sign In / Providers -> Google).
+ * Set VITE_ENABLE_GOOGLE_LOGIN=true in env vars once ready.
+ */
+export const GOOGLE_LOGIN_ENABLED =
+  import.meta.env.VITE_ENABLE_GOOGLE_LOGIN === 'true';
+
+/**
  * Razorpay public Key ID only (never put RAZORPAY_KEY_SECRET in client code).
  */
 export const RAZORPAY_KEY_ID = (import.meta.env.VITE_RAZORPAY_KEY_ID || '').trim();
